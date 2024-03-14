@@ -1,3 +1,5 @@
+import java.util.Arrays;
+
 class Block implements Cloneable{
 	boolean block[];
 	public final static boolean[] AESmod = {false,false,false,true,true,false,true,true};
@@ -123,39 +125,114 @@ class Block implements Cloneable{
 		return new Block(newBlock);
 	}
 	
+	/**
+	 * @author junli
+	 * @description Retourner un nouveau bloc qui correspond à l’application du XOR bit à bit entre le block appelant
+	 * et le bloc donné en paramètre.
+	 */
 	public Block xOr(Block secondMember) {
-		//TODO
-		return null;
+		if(secondMember.block.length != this.block.length){
+			throw new IllegalArgumentException("Two blocks in one X-OR operation must be the same!");
+		}
+		boolean[] xOrResult = new boolean[this.block.length];
+
+		for(int i = 0; i < this.block.length; i++) {
+			xOrResult[i] = this.block[i] ^ secondMember.block[i];
+		}
+		return new Block(xOrResult);
 	}
 	
+	/**
+	 * @author junli
+	 * @description retourner un nouveau block qui correspond à un décalage à gauche du block appelant d’un bit.
+	 * Le décalage n’est pas circulaire, et le bit qui se trouvait le plus à gauche est perdu.
+	 * Le bit le plus à droite du nouveau bloc aura la valeur 0.
+	 */
 	public Block leftShift() {
-		//TODO
-		return null;
+		boolean[] shifted = new boolean[this.block.length];
+		for(int  i = 0; i < this.block.length - 1; i++) {
+			shifted[i] = this.block[i+1];
+		}
+		shifted[this.block.length-1] = false;
+		return new Block(shifted);
 	}
 	
+	/**
+	 * @author junli
+	 * @description 我不确定对不对 to verify
+	 */
 	public int rowValue() {
-		//TODO
-		return -1;
+		if(this.block.length != 8) {
+			throw new IllegalArgumentException("Block size must be 8 bits!");
+		}
+		return (this.block[0] ? 1 : 0) * 2 + (this.block[1] ? 1 : 0);
 	}
 	
 	public int columnValue() {
-		//TODO
-		return -1;
+		if(this.block.length != 8) {
+			throw new IllegalArgumentException("Block size must be 8 bits!");
+		}
+		int column = 0;
+		for(int i = 2; i < 8; i++) {
+			 column = column * 2 + (this.block[i] ? 1 : 0);
+		}
+		return column;
 	}
 	
 	public Block modularMultByX() {
-		//TODO
-		return null;
+		// Si le bit le plus à gauche est à 1 avant le décalage, un overflow aura lieu
+		boolean isOverflowed = this.block[0];
+
+		Block result = this.leftShift();
+
+		if(isOverflowed) {
+			// Si overflowed, une opération de déchiffrement avec XOr
+			result = result.xOr(AESmodulo); // AESmodulo = 00010011
+		}
+		return result;
 	}
 	
 	public Block modularMult(Block prod) {
-		//TODO
-		return null;
+		// Initialier un block de resultat avec tous les champs de 0
+		Block result = new Block(8);
+
+		for(int i = 0; i < 8; i++) {
+			if(prod.block[7-i]) {
+				Block tmp = this.clone();
+				for(int j=0; j<i; j++){
+					tmp = tmp.modularMultByX();
+				}
+				result = result.xOr(tmp);
+			}
+		}
+		return result;
 	}
 	
 	public Block g(SBox sbox, Block rc) {
-		//TODO
-		return null;
+		// Décalages des blocks
+		boolean[] rotated = new boolean[this.block.length];
+		for(int i = 0; i < this.block.length - 8; i++) {
+			rotated[i] = this.block[i + 8];
+		}
+		for (int j = 0; j < 8; j++) {
+			rotated[this.block.length - 8 + j] = this.block[j];
+		}
+		Block rotatedBlock = new Block(rotated);
+
+		// S-Box
+		Block subbed = new Block(4 * 8);
+		for (int i = 0; i < 4; i++) {
+			Block byteBlock = new Block(Arrays.copyOfRange(rotatedBlock.block, i * 8, (i + 1) * 8));
+			Block substitutedByte = sbox.cypher(byteBlock);
+			System.arraycopy(substitutedByte.block, 0, subbed.block, i * 8, 8);
+		}
+
+		// XOR
+		Block result = new Block(4 * 8);
+		System.arraycopy(subbed.block, 0, result.block, 0, subbed.block.length);
+		result.block[0] = subbed.block[0] ^ rc.block[0];
+
+		return result;
 	}
 }
 
