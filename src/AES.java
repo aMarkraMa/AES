@@ -480,17 +480,50 @@ public class AES {
 	private static int[][] mix = {{2,3,1,1},{1,2,3,1},{1,1,2,3},{3,1,1,2}}, mixInv = {{14,11,13,9},{9,14,11,13},{13,9,14,11},{11,13,9,14}};
 	
 	public AES(Block key) {
-		//TODO
+		this.sbox = new SBox(s);
+		this.sboxInv = new SBox(sInv);
+		this.mixState = new State(mix);
+		this.mixStateInv = new State(mixInv);
+		this.keys = new Key(key).genSubKeys(this.sbox);
 	}
-	
+
 	public Block cypher(Block plaintext) {
-		//TODO
-		return null;
+		State state = new State(plaintext);
+		state = state.xOr(new Key(keys[0]));
+
+		//n Rounds of ,nibble subsitution, shift row, mix columns, add key
+		for (int i = 1; i < keys.length - 1; i++) {
+			state = state.substitute(sbox) // nibble subsitution
+					.shift() //shift row
+					.mult(mixState) //mix columns
+					.xOr(new Key(keys[i]));//add round key
+		}
+		//la dernier round (pas de mix columns)
+		state = state.substitute(sbox)
+				.shift()
+				.xOr(new Key(keys[keys.length - 1]));
+
+		return state.block();
 	}
-	
+
+
 	public Block deCypher(Block cyphertext) {
-		//TODO
-		return null;
+		State state = new State(cyphertext);
+		state = state.xOr(new Key(keys[keys.length - 1]));
+		state = state.shiftInv()
+				.substitute(sboxInv);
+
+		//l'inverse de cypher
+		for (int i = keys.length - 2; i > 0; i--) {
+			state = state.xOr(new Key(keys[i]))
+					.mult(mixStateInv)
+					.shiftInv()
+					.substitute(sboxInv);
+		}
+
+		state = state.xOr(new Key(keys[0]));
+
+		return state.block();
 	}
 	
 	public static void main(String[] args) {
@@ -502,6 +535,7 @@ public class AES {
 		System.out.println(cypherBlock);
 		Block deCypherBlock = aes.deCypher(cypherBlock);
 		System.out.println(deCypherBlock);
+		//si le résultat est 0 alors on est bon
 		System.out.println(deCypherBlock.toString().compareTo(plaintext));
 	}
 }
