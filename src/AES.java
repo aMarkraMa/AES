@@ -165,18 +165,19 @@ class Block implements Cloneable{
 		if(this.block.length != 8) {
 			throw new IllegalArgumentException("Block size must be 8 bits!");
 		}
-		return (this.block[0] ? 1 : 0) * 2 + (this.block[1] ? 1 : 0);
+		return (this.block[0] ? 1 : 0) * 8 + (this.block[1] ? 1 : 0) * 4 + (this.block[2] ? 1 : 0) * 2 + (this.block[3] ? 1 : 0);
 	}
 	
 	public int columnValue() {
 		if(this.block.length != 8) {
 			throw new IllegalArgumentException("Block size must be 8 bits!");
 		}
-		int column = 0;
+		return (this.block[4] ? 1 : 0) * 8 + (this.block[5] ? 1 : 0) * 4 + (this.block[6] ? 1 : 0) * 2 + (this.block[7] ? 1 : 0);
+		/**int column = 0;
 		for(int i = 2; i < 8; i++) {
 			 column = column * 2 + (this.block[i] ? 1 : 0);
 		}
-		return column;
+		return column;*/
 	}
 	
 	public Block modularMultByX() {
