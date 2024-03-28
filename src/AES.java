@@ -266,10 +266,42 @@ class Key{
 			this.bytes[i] = toCopy.bytes[i].clone();
 		}
 	}
-	
+
+	/**
+	 * xyeas
+	 * @param sbox
+	 * @return
+	 */
 	public Key[] genSubKeys(SBox sbox) {
 		//TODO
-		return null;
+		Block[] words = new Block[44]; // expanded key size (words)
+		Key[] subKeys = new Key[11]; // Nr=10; +1 初始轮
+
+		//rcon 偷懒部分
+		final Block[] rcon = {new Block(8,0x01), new Block(8,0x02), new Block(8,0x04), new Block(8,0x08),
+				new Block(8,0x10), new Block(8,0x20), new Block(8,0x40), new Block(8,0x80),
+				new Block(8,0x1B), new Block(8,0x36)};
+
+		/*for (int i=0; i<4; i++){
+			words[i] = this.bytes[i].clone();
+		}*/
+		subKeys[0] = this;
+
+		for (int j=4; j<44; j++){
+			if (j%4==0){
+				words[j] = words[j-4].xOr(words[j-1].g(sbox, rcon[j/4 -1]));
+			}else {
+				words[j] = words[j-4].xOr(words[j-1]);
+			}
+		}
+
+		for (int i=1; i<4; i++){
+			int f = 4*i;
+			Block[] keyBlocks = {words[f], words[f+1], words[f+2], words[f+3]};
+			subKeys[i] = new Key(keyBlocks);
+		}
+
+		return subKeys;
 	}
 	
 	public Block elmnt(int i, int j) {
@@ -391,10 +423,22 @@ class SBox{
 			}
 		}
 	}
-	
+
+	/**
+	 * xyeas
+	 * 字节替换
+	 * @param toCypher
+	 * @return
+	 */
 	public Block cypher(Block toCypher) {
 		//TODO
-		return null;
+		int sVal = this.matrix[toCypher.rowValue()][toCypher.columnValue()];
+		String hexStr = Integer.toString(sVal);
+		String binaryStr = Integer.toBinaryString(Integer.valueOf(hexStr,16));
+		while (binaryStr.length() < 8) {
+			binaryStr = "0" + binaryStr;
+		}
+		return new Block(binaryStr);
 	}
 }
 
