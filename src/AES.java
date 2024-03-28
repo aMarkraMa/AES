@@ -267,10 +267,36 @@ class Key{
 			this.bytes[i] = toCopy.bytes[i].clone();
 		}
 	}
-	
+
 	public Key[] genSubKeys(SBox sbox) {
 		//TODO
-		return null;
+		Block[] words = new Block[44]; // expanded key size (words)
+		Key[] subKeys = new Key[11]; // Nr=10; +1 初始轮
+
+		//rcon 可以这样偷懒吗
+		final Block[] rcon = {new Block(8,0x01), new Block(8,0x02), new Block(8,0x04), new Block(8,0x08),
+				new Block(8,0x10), new Block(8,0x20), new Block(8,0x40), new Block(8,0x80),
+				new Block(8,0x1B), new Block(8,0x36)};
+
+		for (int i=0; i<4; i++){
+			words[i] = this.bytes[i].clone();
+		}
+
+		for (int j=4; j<44; j++){
+			if (j%4==0){
+				words[j] = words[j-4].xOr(words[j-1].g(sbox, rcon[(j/4)-1]));
+			}else {
+				words[j] = words[j-4].xOr(words[j-1]);
+			}
+		}
+
+		for (int i=0; i<11; i++){
+			int idx = 4*i;
+			Block[] keyBlocks = {words[idx], words[idx+1], words[idx+2], words[idx+3]};
+			subKeys[i] = new Key(keyBlocks);
+		}
+
+		return subKeys;
 	}
 	
 	public Block elmnt(int i, int j) {
@@ -332,30 +358,71 @@ class State{
 			}
 		}
 	}
-	
+
 	public State substitute(SBox sbox) {
 		//TODO
-		return null;
+		Block[][] newBytes = new Block[4][4];
+		for (int i=0; i<4; i++){
+			for (int j=0; j<4; j++){
+				newBytes[i][j] = sbox.cypher(this.bytes[i][j]);
+			}
+		}
+		this.bytes = newBytes;
+		return this;
 	}
 	
 	public State shift() {
 		//TODO
-		return null;
+		Block[][] newBytes = new Block[4][4];
+		for (int i=0; i<4; i++){
+			for (int j=0; j<4; j++){
+				newBytes[i][j] = this.bytes[i][(j+i)%4];
+			}
+		}
+		this.bytes = newBytes;
+		return this;
 	}
 	
 	public State shiftInv() {
 		//TODO
-		return null;
+		Block[][] newBytes = new Block[4][4];
+		for (int i=0; i<4; i++){
+			for (int j=0; j<4; j++){
+				newBytes[i][j] = this.bytes[i][(4+j-i)%4];
+			}
+		}
+		this.bytes = newBytes;
+		return this;
 	}
 	
 	public State mult(State prod) {
 		//TODO
-		return null;
+		Block[][] newBytes = new Block[4][4];
+		for (int i=0; i<4; i++){
+			for (int j=0; j<4; j++){
+				Block temp = new Block(8);
+				for (int k=0; k<4; k++){
+					Block multRes = this.bytes[i][k].modularMult(prod.bytes[k][j]);
+					temp = temp.xOr(multRes);
+				}
+				newBytes[i][j] = temp;
+			}
+		}
+		this.bytes = newBytes;
+		return this;
 	}
 	
 	public State xOr(Key key) {
 		//TODO
-		return null;
+		Block[][] newBytes = new Block[4][4];
+		for (int i=0; i<4; i++){
+			for (int j=0; j<4; j++){
+				Block roundKey = key.elmnt(i, j);
+				newBytes[i][j] = this.bytes[i][j].xOr(roundKey);
+			}
+		}
+		this.bytes = newBytes;
+		return this;
 	}
 	
 	public Block block() {
@@ -392,10 +459,15 @@ class SBox{
 			}
 		}
 	}
-	
+
 	public Block cypher(Block toCypher) {
 		//TODO
-		return null;
+		int sVal = this.matrix[toCypher.rowValue()][toCypher.columnValue()];
+		String binaryStr = Integer.toBinaryString(sVal);
+		while (binaryStr.length() < 8) {
+			binaryStr = "0" + binaryStr;
+		}
+		return new Block(binaryStr);
 	}
 }
 
